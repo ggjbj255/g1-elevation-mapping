@@ -1,0 +1,55 @@
+# Catkin and CMake outputs
+/build/
+/builds/
+/devel/
+/install/
+/log/
+/logs/
+/.catkin_tools/
+**/build/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/install_manifest.txt
+
+# Compiled files
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# ROS and sensor runtime data
+*.bag
+*.bag.active
+*.pcd
+*.ply
+FAST_LIO/Log/*.txt
+FAST_LIO/PCD/*
+!FAST_LIO/PCD/.gitkeep
+
+# IDE, OS and local agent state
+.idea/
+.vscode/
+.DS_Store
+*~
+*.swp
+.agents/
+.codex/
+
+# Local backups
+* copy.sh
+*.bak
+*.orig

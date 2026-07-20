@@ -1,0 +1,88 @@
+<launch>
+  <!-- <include file="$(find realsense2_camera)/launch/demo_pointcloud.launch" /> -->
+  <!-- <include file="$(find livox_ros_driver2)/launch_ROS1/msg_MID360.launch" /> -->
+  <include file="$(find livox_ros_driver2)/launch_ROS1/msg_MID360.launch">
+    <arg name="publish_freq" value="50.0" />
+  </include>
+  <include file="$(find fast_lio)/launch/mapping_mid360_g1.launch" />
+  <!-- pc_filter adds odom_level -> odom after startup calibration. -->
+  <!-- <node pkg="elevation_mapping_demos" type="pc_filter.py" name="pc_filter" output="screen">
+    <param name="input_topic" value="/cloud_registered" />
+    <param name="output_topic" value="/cloud_registered/filtered" />
+    <param name="target_frame" value="odom" />
+    <param name="distance_threshold" value="-0.5" />
+    <param name="level_correction_enabled" value="true" />
+    <param name="level_correction_roll" value="0.0" />
+    <param name="level_correction_pitch" value="-0.243124" />
+    <param name="level_correction_yaw" value="0.0" />
+  </node> -->
+  <!-- Convert FAST_LIO's nav_msgs::Odometry to geometry_msgs::PoseWithCovarianceStamped -->
+  <!-- Subscribe to /odom (nav_msgs::Odometry from FAST_LIO) and republish as /odom_pose (PoseWithCovarianceStamped) -->
+  <node pkg="elevation_mapping_demos" type="odom_to_pose.py" name="odom_to_pose" output="screen">
+    <param name="input_topic" value="/odom" />
+    <param name="output_topic" value="/odom_pose" />
+    <param name="target_frame" value="odom_level" />
+    <param name="robot_frame" value="torso_link" />
+  </node>
+  <!-- Elevation mapping node -->
+  <node pkg="elevation_mapping" type="elevation_mapping" name="elevation_mapping" output="screen">
+    <rosparam command="load" file="$(find elevation_mapping_demos)/config/robots/simple_demo_robot.yaml" />
+    <!-- <rosparam command="load" file="$(find elevation_mapping_demos)/config/elevation_maps/remove_object.yaml" /> -->
+    <!-- <rosparam command="load" file="$(find elevation_mapping)/config/sensor_processors/realsense_d435.yaml" /> -->
+    <rosparam command="load" file="$(find elevation_mapping_demos)/config/postprocessing/postprocessor_pipeline.yaml" />
+  </node>
+  <node pkg="elevation_mapping_demos" type="grid_map_to_height_array.py" name="unitree_height_bridge" output="screen">
+    <param name="input_topic" value="/elevation_mapping/elevation_map" />
+    <param name="output_topic" value="/unitree/elevation_height_array" />
+    <param name="valid_topic" value="/unitree/elevation_height_array_valid" />
+    <param name="layer_name" value="elevation" />
+    <param name="robot_frame" value="torso_link" />
+    <param name="grid_rows" value="17" />
+    <param name="grid_cols" value="11" />
+    <param name="grid_size_x" value="1.6" />
+    <param name="grid_size_y" value="1.0" />
+    <param name="offset_x" value="0.5" />
+    <param name="offset_y" value="0.0" />
+    <param name="height_offset" value="0.5" />
+    <param name="ordering" value="xy" />
+    <param name="clip_min" value="-1" />
+    <param name="clip_max" value="1.0" />
+    <param name="default_value" value="0.3285" />
+    <param name="normalization_mode" value="fixed" />
+    <param name="fixed_height_bias" value="1.020" />
+    <param name="normalize_to_flat" value="false" />
+    <param name="flat_value" value="0.3285" />
+    <param name="min_normalize_valid_points" value="20" />
+    <!-- Nearest-cell sampling preserves hard step edges; bilinear creates ramps. -->
+    <param name="sampling_mode" value="nearest" />
+    <!-- Keep only direct bilinear samples by default; output fill can spread false obstacles. -->
+    <param name="min_interp_neighbors" value="2" />
+    <param name="nearest_fill_radius_cells" value="0" />
+    <param name="top_surface_sampling_enabled" value="false" />
+    <param name="top_surface_sampling_radius_cells" value="1" />
+    <param name="top_surface_sampling_percentile" value="90.0" />
+    <param name="top_surface_sampling_min_cells" value="2" />
+    <param name="output_fill_radius_cells" value="0" />
+    <param name="output_fill_max_obstacle_height" value="0.20" />
+    <!-- Replace unsupported low spikes at observed/unknown map boundaries. -->
+    <param name="isolated_outlier_filter_enabled" value="true" />
+    <param name="isolated_outlier_edge_only" value="true" />
+    <param name="isolated_outlier_threshold" value="0.10" />
+    <param name="isolated_outlier_support_tolerance" value="0.05" />
+    <param name="isolated_outlier_min_neighbors" value="2" />
+    <param name="isolated_outlier_min_support" value="2" />
+    <param name="pose_filter_alpha" value="0.25" />
+    <param name="height_filter_alpha" value="1.0" />
+    <param name="valid_hold_frames" value="3" />
+    <param name="debug_samples_enabled" value="true" />
+    <param name="debug_samples_topic" value="/unitree/elevation_sample_points" />
+    <param name="debug_sample_z_lift" value="0.05" />
+    <param name="publish_rate" value="50.0" />
+  </node>
+
+  <!-- Launch visualizations for the resulting elevation map -->
+  <include file="$(find elevation_mapping_demos)/launch/visualization.launch" />
+
+  <!-- Launch RViz with the demo configuration -->
+
+</launch>
