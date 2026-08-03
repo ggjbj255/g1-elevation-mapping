@@ -11,22 +11,33 @@ class StaticTransformPublisher:
 
         self.broadcaster = tf2_ros.StaticTransformBroadcaster()
 
-        # Define your static transformations here with RPY
+        # FAST-LIO publishes odom -> mid360_link, so the rigid D1 mounting
+        # transform must be published in the inverse direction here.
+        #
+        # Measured/CAD nominal transform from the D1 single-module IMU to
+        # the MID360 point-cloud origin O:
+        #   xyz = (0.1151125, 0.0, 0.142501) m
+        #   rpy = (0.0, +30 deg, 0.0)
+        #
+        # Geometry used above:
+        #   x = 0.0495 m (IMU to bracket rear edge)
+        #       + 0.0656125 m (bracket rear edge to point-cloud origin)
+        #   z = 0.092 m (D1 IMU to top mounting surface, official mesh)
+        #       + 0.050501 m (bracket bottom to point-cloud origin)
+        #
+        # FAST-LIO's body_frame is the MID360 built-in IMU origin. Compose
+        # the mounting transform above with the inverse of mapping/extrinsic_T
+        # (-0.011, -0.02329, 0.04412), yielding:
+        #   d1_imu_link -> mid360_link(IMU)
+        #   xyz = (0.102578778, 0.02329, 0.098791958) m
+        #   rpy = (0.0, +30 deg, 0.0)
         self.transforms = [
             {
-                'parent_frame': 'torso_link',
-                'child_frame': 'd435_link',
-                'translation': (0.11133, 0, 0.68784),
-                'rpy': (3.1416, 0.6833, 0.0)  # Roll, Pitch, Yaw
-            },
-            {
                 'parent_frame': 'mid360_link',
-                'child_frame': 'torso_link',
-                # Exact inverse of the measured torso_link -> mid360_link
-                # mounting transform: t=(0.0473, 0, 0.6749),
-                # rpy=(pi, 0.243124, 0). FAST-LIO owns odom -> mid360_link.
-                'translation': (0.1165637355, 0.0000048959, 0.6664384409),
-                'rpy': (3.1415850846, 0.243124, -0.0000018221)
+                'child_frame': 'd1_imu_link',
+                # Exact inverse of d1_imu_link -> MID360 built-in IMU above.
+                'translation': (-0.0394398493, -0.02329, -0.1368457361),
+                'rpy': (0.0, -0.5235987756, 0.0)
             },
         ]
 

@@ -5,24 +5,14 @@
     <arg name="publish_freq" value="50.0" />
   </include>
   <include file="$(find fast_lio)/launch/mapping_mid360_g1.launch" />
-  <!-- pc_filter adds odom_level -> odom after startup calibration. -->
-  <!-- <node pkg="elevation_mapping_demos" type="pc_filter.py" name="pc_filter" output="screen">
-    <param name="input_topic" value="/cloud_registered" />
-    <param name="output_topic" value="/cloud_registered/filtered" />
-    <param name="target_frame" value="odom" />
-    <param name="distance_threshold" value="-0.5" />
-    <param name="level_correction_enabled" value="true" />
-    <param name="level_correction_roll" value="0.0" />
-    <param name="level_correction_pitch" value="-0.243124" />
-    <param name="level_correction_yaw" value="0.0" />
-  </node> -->
+  <!-- MID360 mounting is represented by static TF; no point-cloud leveling. -->
   <!-- Convert FAST_LIO's nav_msgs::Odometry to geometry_msgs::PoseWithCovarianceStamped -->
   <!-- Subscribe to /odom (nav_msgs::Odometry from FAST_LIO) and republish as /odom_pose (PoseWithCovarianceStamped) -->
   <node pkg="elevation_mapping_demos" type="odom_to_pose.py" name="odom_to_pose" output="screen">
     <param name="input_topic" value="/odom" />
     <param name="output_topic" value="/odom_pose" />
-    <param name="target_frame" value="odom_level" />
-    <param name="robot_frame" value="torso_link" />
+    <param name="target_frame" value="odom" />
+    <param name="robot_frame" value="d1_imu_link" />
   </node>
   <!-- Elevation mapping node -->
   <node pkg="elevation_mapping" type="elevation_mapping" name="elevation_mapping" output="screen">
@@ -36,7 +26,7 @@
     <param name="output_topic" value="/unitree/elevation_height_array" />
     <param name="valid_topic" value="/unitree/elevation_height_array_valid" />
     <param name="layer_name" value="elevation" />
-    <param name="robot_frame" value="torso_link" />
+    <param name="robot_frame" value="d1_imu_link" />
     <param name="grid_rows" value="17" />
     <param name="grid_cols" value="11" />
     <param name="grid_size_x" value="1.6" />

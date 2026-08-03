@@ -2,7 +2,7 @@
 
 面向 Unitree G1 真机的 MID360 局部高程感知系统。项目集成 Livox ROS Driver2、FAST-LIO 与 ANYbotics Elevation Mapping，并将机器人前方局部地图转换为策略网络使用的 `17 x 11 = 187` 维高度观测。
 
-本仓库基于 [elevation_mapping_humanoid](https://github.com/smoggy-P/elevation_mapping_humanoid)、[ANYbotics/elevation_mapping](https://github.com/ANYbotics/elevation_mapping)、[FAST-LIO](https://github.com/hku-mars/FAST_LIO) 和 [Livox ROS Driver2](https://github.com/Livox-SDK/livox_ros_driver2) 开发，主要改动集中在 G1 真机坐标系、启动调平、地图采样和部署流程。
+本仓库基于 [elevation_mapping_humanoid](https://github.com/smoggy-P/elevation_mapping_humanoid)、[ANYbotics/elevation_mapping](https://github.com/ANYbotics/elevation_mapping)、[FAST-LIO](https://github.com/hku-mars/FAST_LIO) 和 [Livox ROS Driver2](https://github.com/Livox-SDK/livox_ros_driver2) 开发，当前 D1 分支使用固定雷达安装外参，不再执行启动或逐帧点云调平。
 
 ![Elevation mapping demo](./figs/demo.gif)
 
@@ -10,9 +10,9 @@
 
 - 接入 MID360 点云与内置 IMU，使用 FAST-LIO 输出里程计和注册点云。
 - 统一 `/odom` 消息和 TF 的语义，使用 `odom -> mid360_link` 动态变换。
-- 启动时在已知平地自动拟合地面，建立固定水平坐标系 `odom_level`。
-- 使用固定刚体变换调平后续点云，避免机器人移动后同一平地出现位置相关高度偏差。
-- 以 `torso_link` 为机器人基准维护 `2.4 m x 2.4 m`、`0.05 m` 分辨率局部高程图。
+- MID360 刚性固定在机器人基座上，安装位姿由静态 TF 表达。
+- 过滤后的注册点云保持在 FAST-LIO 的 `odom` 坐标系，不额外旋转或调平。
+- 以单模块中心 `d1_imu_link` 为机器人基准维护 `2.4 m x 2.4 m`、`0.05 m` 分辨率局部高程图。
 - 按机器人 yaw 旋转采样网格，输出 `17 x 11` 策略高度数组和有效性掩码。
 - 使用最近邻采样保留台阶硬边缘，并提供顶面过滤和边界离群点抑制。
 - 提供 ARM64/x86_64 Docker 环境和 G1 真机启动脚本。
@@ -28,11 +28,11 @@
         |                         |
         |                         v
         |                    pc_filter.py
-        |               启动标定 + 固定刚体调平
+        |                 高度与顶面过滤
         |                         |
         |                         v
         |            /cloud_registered/filtered
-        |                    (odom_level)
+        |                       (odom)
         |                         |
         v                         v
  odom_to_pose.py          elevation_mapping
@@ -52,7 +52,7 @@
 主 TF 链：
 
 ```text
-odom_level -> odom -> mid360_link -> torso_link -> d435_link
+odom -> mid360_link -> d1_imu_link
 ```
 
 各变换来源：
@@ -60,17 +60,9 @@ odom_level -> odom -> mid360_link -> torso_link -> d435_link
 | 变换 | 来源 | 类型 |
 |---|---|---|
 | `odom -> mid360_link` | FAST-LIO | 动态 |
-| `odom_level -> odom` | `pc_filter.py` 启动平地标定 | 每次运行固定 |
-| `mid360_link -> torso_link` | `FAST_LIO/script/publish_tf.py` | 静态外参 |
-| `torso_link -> d435_link` | `FAST_LIO/script/publish_tf.py` | 静态外参 |
+| `mid360_link -> d1_imu_link` | `FAST_LIO/script/publish_tf.py` | 静态外参（单模块 D1 IMU 中心） |
 
-`pc_filter.py` 在启动时拟合地面 `z = ax + by + c`，从多帧有效结果中取得稳健 roll/pitch，并冻结校正旋转 `R` 与启动原点 `o0`：
-
-```text
-p_level = R * (p_odom - o0) + o0
-```
-
-同一套固定变换同时用于点云和 `odom_level -> odom` TF，保证点云、机器人位姿和高程图处于一致的几何关系中。
+`pc_filter.py` 只在 `odom` 中执行高度过滤与顶面过滤。MID360 的安装俯仰和 XYZ 平移必须由机器人基座与 `mid360_link` 之间的静态外参正确表达。
 
 ## 策略观测
 
@@ -122,8 +114,8 @@ docs/                             坐标系、调平与真机排查文档
 静态外参和网络地址与具体机器人安装相关。部署到另一台 G1 前，必须核对：
 
 - `livox_ros_driver2/config/MID360_config.json` 中主机和雷达 IP；
-- `FAST_LIO/script/publish_tf.py` 中 `mid360_link -> torso_link` 外参；
-- 启动自动调平结果；
+- `FAST_LIO/script/publish_tf.py` 中 `mid360_link -> d1_imu_link` 外参；
+- D1 基座与 MID360 之间的静态外参；
 - `fixed_height_bias` 与训练期平地基线。
 
 ## Docker
@@ -202,16 +194,11 @@ sudo docker stop elevationmap-noetic-fixed-tf
 
 ## 运行验证
 
-检查调平、TF 和核心话题：
+检查 TF 和核心话题：
 
 ```bash
-rosparam get /pointcloud_filter/auto_level_status
-rosparam get /pointcloud_filter/level_correction_roll_applied
-rosparam get /pointcloud_filter/level_correction_pitch_applied
-
 rosrun tf tf_echo odom mid360_link
-rosrun tf tf_echo odom_level odom
-rosrun tf tf_echo odom_level torso_link
+rosrun tf tf_echo odom d1_imu_link
 
 rostopic hz /livox/lidar
 rostopic hz /cloud_registered
@@ -223,9 +210,8 @@ rostopic hz /unitree/elevation_height_array
 
 预期结果：
 
-- `auto_level_status` 为 `calibrated`；
-- `/cloud_registered/filtered.header.frame_id` 为 `odom_level`；
-- `odom_level`、`odom`、`mid360_link` 和 `torso_link` 位于同一 TF 树；
+- `/cloud_registered/filtered.header.frame_id` 为 `odom`；
+- `odom`、`mid360_link` 和 `d1_imu_link` 位于同一 TF 树；
 - 高度数组长度恒为 187；
 - 已知平地上的有效采样值接近训练期基线，且机器人移动、转向后不出现持续的位置相关坡度。
 
@@ -248,13 +234,9 @@ rviz
 
 ## 常见问题
 
-### 标定状态为 fallback
-
-确认机器人位于平地并保持静止，检查自动标定 ROI 内是否有足够地面点，以及 `/cloud_registered` 是否稳定发布。失败时系统会使用启动脚本中的手工 fallback 角度，该结果不保证适用于每次启动。
-
 ### 有过滤点云但没有高程图
 
-依次检查 `/odom_pose`、`odom_level -> torso_link`、过滤点云的 `frame_id` 和 `simple_demo_robot.yaml` 的 `map_frame_id`。任一 TF 断链都会使 elevation_mapping 无法更新。
+依次检查 `/odom_pose`、`odom -> d1_imu_link`、过滤点云的 `frame_id` 和 `simple_demo_robot.yaml` 的 `map_frame_id`。任一 TF 断链都会使 elevation_mapping 无法更新。
 
 ### 台阶被建成斜坡
 
@@ -262,12 +244,12 @@ rviz
 
 ### 平地整体偏离 0.3285
 
-角度调平与高度归一化是两个独立问题。先确保地图平面水平，再在已知平地上标定 `fixed_height_bias`；不要通过高度 bias 修复平面斜率。
+先确认 FAST-LIO 的 `odom` 地面水平且 D1-MID360 静态外参正确，再在已知平地上标定 `fixed_height_bias`；不要通过高度 bias 修复错误外参或平面斜率。
 
 ## 已知限制
 
-- 启动调平假设标定阶段位于真实平地，不能在楼梯或斜坡上标定。
-- `mid360_link -> torso_link` 当前是静态外参；若雷达安装结构会相对机体运动，应发布动态关节 TF。
+- `mid360_link -> d1_imu_link` 是固定安装外参；雷达与单模块 D1 机体刚性连接。
+- 系统不再自动修正 `odom` 的固定倾斜；必须保证 FAST-LIO 姿态估计和雷达静态外参正确。
 - `fixed_height_bias` 与机器人安装高度和策略训练定义有关，跨机器人部署需要重新校验。
 - Dockerfile提供依赖环境，但当前真机镜像还包含容器内的 catkin 编译结果；从零复现时必须重新编译工作空间。
 
