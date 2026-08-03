@@ -12,7 +12,7 @@ class OdomToPoseConverter:
         # Get parameters
         self.input_topic = rospy.get_param('~input_topic', '/odom')
         self.output_topic = rospy.get_param('~output_topic', '/odom')
-        self.target_frame = rospy.get_param('~target_frame', 'odom_level')
+        self.target_frame = rospy.get_param('~target_frame', 'odom')
         self.robot_frame = rospy.get_param('~robot_frame', 'torso_link')
         self.tf_timeout = float(rospy.get_param('~tf_timeout', 0.1))
 

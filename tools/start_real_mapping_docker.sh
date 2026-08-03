@@ -110,30 +110,13 @@ sudo docker exec -it "$CONTAINER_NAME" bash -lc '
     exit 2
   fi
 
+  # The MID360 is rigidly mounted on D1. Its 6-DoF mounting pose belongs in
+  # the static robot-to-LiDAR TF; this filter never levels registered clouds.
   /usr/bin/python3 /home/ws/src/elevation_mapping_g1/elevation_mapping/elevation_mapping_demos/scripts/pc_filter.py \
     _input_topic:=/cloud_registered \
     _output_topic:=/cloud_registered/filtered \
     _target_frame:=odom \
-    _output_frame:=odom_level \
-    _level_correction_origin_frame:=mid360_link \
     _distance_threshold:=-0.5 \
-    _level_correction_enabled:=true \
-    _level_correction_roll:=-0.0200 \
-    _level_correction_pitch:=0.1499 \
-    _level_correction_yaw:=0.0 \
-    _auto_level_enabled:=true \
-    _auto_level_delay:=3.0 \
-    _auto_level_duration:=3.0 \
-    _auto_level_timeout:=15.0 \
-    _auto_level_min_samples:=20 \
-    _auto_level_x_min:=0.2 \
-    _auto_level_x_max:=1.8 \
-    _auto_level_y_min:=-0.6 \
-    _auto_level_y_max:=0.6 \
-    _auto_level_z_min:=-2.0 \
-    _auto_level_z_max:=-0.3 \
-    _auto_level_min_cells:=40 \
-    _auto_level_max_rms:=0.01 \
     _top_surface_filter_enabled:=true \
     _top_surface_resolution:=0.1 \
     _top_surface_keep_margin:=0.020

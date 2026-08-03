@@ -1,5 +1,8 @@
 # G1 真机高程图接入排查记录
 
+> D1 分支说明：本文记录的是原 G1 真机方案。D1 当前运行链已删除
+> `odom_level` 和启动自动调平，MID360 安装姿态由静态外参负责。
+
 本文记录 `elevation_mapping_g1_play` 接入 G1 真机 MID360 + FAST-LIO + elevation_mapping + `wbc_fsm_elevation` 过程中遇到的主要问题、已经做过的修改、当前判断以及下一步建议。
 
 目标不是讲完整原理，而是方便后续在真机或容器里快速对照。
@@ -368,4 +371,3 @@ python3 check_box_distance.py _topic:=/cloud_registered _target_frame:=torso_lin
 2. 高程图采样顺序大概率不是主问题
 3. 当前核心矛盾在 `pc_filter.py` 过滤过强，导致输入高程图的箱体几何不完整
 4. 下一步最优先验证 `_distance_threshold:=0.0`，而不是继续改 flatten
-
